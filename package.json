@@ -1,0 +1,12 @@
+{
+  "name": "puente-capital-site",
+  "private": true,
+  "type": "module",
+  "description": "Puente Capital landing page and Claude chatbot function for Netlify",
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.16.0"
+  }
+}
