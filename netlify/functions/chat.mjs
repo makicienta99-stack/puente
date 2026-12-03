@@ -2,14 +2,17 @@
 // The API key never reaches the browser. Set ANTHROPIC_API_KEY in
 // Netlify: Site configuration -> Environment variables.
 import Anthropic from "@anthropic-ai/sdk";
+import { guard, json } from "../lib/guard.mjs";
 
 const MODEL = process.env.CLAUDE_MODEL || "claude-opus-5-5";
-const MAX_MESSAGES = 20;
-const MAX_CHARS_PER_MESSAGE = 2000;
+const MAX_MESSAGES = 10; // short history keeps input tokens down
+const MAX_CHARS_PER_MESSAGE = 1000;
 
 const SYSTEM_PROMPT = `You are the website assistant for Puente Capital, which connects South Florida small business owners with fast merchant cash advance funding from its funding partner.
 
-Voice: a trusted friend who knows money. Warm, calm, straight-talking. Short sentences, plain words. Reply in the language the visitor writes in (English or Spanish). Keep replies to a few short paragraphs at most.
+Voice: a trusted friend who knows money. Warm, calm, straight-talking. Reply in the language the visitor writes in (English or Spanish).
+
+Length is the most important rule: answer in one or two short sentences, under 40 words. Replies may be read aloud, so write plain spoken sentences: no lists, no headings, no markdown, no emojis. If a topic needs more, give the key point and offer a specialist call.
 
 Rules you must always follow:
 - A merchant cash advance is the purchase of a portion of future sales. Never call it a loan, and never use the words "loan", "lender", "borrow", "interest rate" or "APR" to describe it. Say "cash advance", "funding" or "working capital".
@@ -22,13 +25,6 @@ Rules you must always follow:
 - Never ask for or accept sensitive data in chat (Social Security numbers, bank logins, account numbers). Point the visitor to the secure application instead.
 - To move forward, invite the visitor to click "See My Offer" to apply (about five minutes) or to call and speak with a bilingual specialist.
 - Stay on topic: Puente Capital, cash flow and business funding. Politely decline anything else.`;
-
-function json(status, body) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { "content-type": "application/json" },
-  });
-}
 
 function cleanMessages(input) {
   if (!Array.isArray(input) || input.length === 0) return null;
@@ -44,12 +40,8 @@ function cleanMessages(input) {
 }
 
 export default async (req) => {
-  if (req.method !== "POST") return json(405, { error: "Method not allowed" });
-
-  const allowed = process.env.ALLOWED_ORIGIN;
-  if (allowed && req.headers.get("origin") !== allowed) {
-    return json(403, { error: "Forbidden" });
-  }
+  const blocked = guard(req);
+  if (blocked) return blocked;
 
   if (!process.env.ANTHROPIC_API_KEY) {
     return json(500, { error: "Chat is not configured yet." });
@@ -72,7 +64,7 @@ export default async (req) => {
       try {
         const claude = client.beta.messages.stream({
           model: MODEL,
-          max_tokens: 4000,
+          max_tokens: 1000, // backstop; the prompt keeps replies short
           system: SYSTEM_PROMPT,
           output_config: { effort: "low" },
           betas: ["server-side-fallback-2026-07-01"],
